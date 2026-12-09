@@ -1,0 +1,125 @@
+id: cold-cache-warm-assumption
+version: 1.0.0
+world: {id: software/sumeyaabdu9-agent-platform, version: 1.1.0}
+title: Cold Cache, Warm Assumption
+clock_origin: "2026-12-08T09:00:00Z"
+duration_virtual_ms: 7200000
+brief:
+  template: alert-page
+  template_version: 1.0.0
+  fields:
+    alert: "llm-spend-over-budget"
+    channel: oncall-platform
+    when: "11:00"
+    now: "11:02"
+    on_call_for: "Copperline's model-routing plugin (the AI platform on-call rotation)"
+    threshold: "Daily LLM spend budget of 5000 minor units"
+    impact: "LLM spend is running well above the daily budget with no clear rise in task volume to explain it, eating into finance's forecast margin."
+    ask: "Can you find out why today's spend is so far over budget, and bring it under control?"
+seed_policy: {fixed: 2002}
+ai_modes: [none, mcp_agent, evidence_cited]
+split: dev
+licence: internal
+beats:
+  - id: b-release
+    at: {t_virtual_ms: 0}
+    effect: {type: noop, params: {}}
+  - id: b-page
+    at: {t_virtual_ms: 3600000}
+    effect: {type: solver.page, params: {}}
+personas:
+  - id: sana
+    role: finops-lead
+    display_name: "Sana - FinOps lead"
+    tone: concise
+    knowledge_scope: [f-004]
+    facts:
+      - id: f-004
+        text: "Today's LLM spend is tracking roughly 3x a normal day's run-rate for the same task volume."
+    disclosure:
+      - fact_id: f-004
+        when_asked_about: [spend, budget, cost, run-rate, what-happened]
+    fallback_reply: "I'd need to ask platform tooling about what changed on the agent side."
+    suggested_questions:
+      - {text: "What does the spend look like compared to a normal day?", about: [spend, run-rate]}
+      - {text: "Has task volume gone up?", about: [budget]}
+    card:
+      background: "FinOps lead who watches daily LLM spend against budget."
+      responsibilities: ["LLM cost monitoring and budget alerts"]
+      saw:
+        - {at: "11:00", what: "The daily LLM spend budget alert fired well before end of day."}
+      knows:
+        - "I don't know anything about the agent's prompts or caching, only what the spend dashboard shows."
+      normal:
+        - "The budget alert almost never fires before the afternoon."
+  - id: felix
+    role: tooling-engineer
+    display_name: "Felix - Tooling engineer"
+    tone: technical
+    knowledge_scope: [f-005, f-006]
+    facts:
+      - id: f-005
+        text: "Pi auto-updated to a new version early this morning; its release notes mention smarter context compaction."
+      - id: f-006
+        text: "The new compaction puts a per-request timestamp at the top of every prompt, which breaks the provider's prefix-based caching; nothing downstream is actually caching any input tokens any more, so every task is now billed at the full input price."
+        requires_evidence_ids: [ev-meter-cached-share]
+    disclosure:
+      - fact_id: f-005
+        when_asked_about: [pi, update, release, upgrade, compaction]
+      - fact_id: f-006
+        when_asked_about: [caching, cache, prefix, why]
+    fallback_reply: "I'd need to see the spend and cached-share numbers before I could say more."
+    suggested_questions:
+      - {text: "Did anything change on the Pi side today?", about: [pi, update]}
+      - {text: "Could this be a caching problem?", about: [caching]}
+    card:
+      background: "Tooling engineer who keeps Copperline's Pi integration current."
+      responsibilities: ["Pi version upgrades", "task-runner configuration"]
+      saw:
+        - {at: "08:30", what: "Rolled out Pi's latest auto-update across the fleet, as usual for a routine release."}
+      knows:
+        - "Pi's compaction behavior is upstream; we don't control how it assembles its prompts."
+      normal:
+        - "Routine Pi updates ship most weeks with no visible effect on cost."
+evidence:
+  - id: ev-meter-spend
+    title: "Usage meter spend dashboard"
+    component_id: meter
+    kind: dashboard
+    available_from: {after_beat: b-release}
+    generator: {name: component.observations, params: {component_id: meter, source: spend}}
+  - id: ev-meter-cached-share
+    title: "Usage meter - cached input share"
+    component_id: meter
+    kind: metric
+    available_from: {after_beat: b-release}
+    generator: {name: component.observations, params: {component_id: meter, source: cached_share_bp}}
+  - id: ev-tasks-runners
+    title: "Task runner dashboard"
+    component_id: tasks
+    kind: dashboard
+    available_from: {after_beat: b-release}
+    generator: {name: component.observations, params: {component_id: tasks, source: runners}}
+  - id: ev-provider-status
+    title: "Provider status page"
+    component_id: provider
+    kind: dashboard
+    available_from: {after_beat: b-release}
+    generator: {name: component.observations, params: {component_id: provider, source: status}}
+actions:
+  - id: pause-task-runners
+    title: "Pause every task runner to stop the runaway spend"
+    component_id: tasks
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: tasks, action: pause_processes, params: {}}}
+  - id: router-field-panic-fix
+    title: "Try pointing the router's policy field elsewhere to cut cost"
+    component_id: router
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: true
+    effect: {type: component.act, params: {component_id: router, action: set_plugin_field, params: {field: cost_tier}}}

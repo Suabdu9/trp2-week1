@@ -1,0 +1,126 @@
+id: the-price-sheet-lagged
+version: 1.0.0
+world: {id: software/sumeyaabdu9-agent-platform, version: 1.1.0}
+title: The Price Sheet Lagged
+clock_origin: "2026-12-08T09:00:00Z"
+duration_virtual_ms: 7200000
+brief:
+  template: audit-finding
+  template_version: 1.0.0
+  fields:
+    reporter: maya
+    when: "09:30"
+    now: "09:45"
+    on_call_for: "Copperline's model-routing plugin (the AI platform on-call rotation)"
+    deadline: "17:00"
+    saw: "This week's invoice reconciliation shows our cached-token discount has basically vanished overnight."
+    impact: "If this is a real loss of the caching discount across the whole fleet, we're on track to overshoot the quarter's LLM budget by a wide margin."
+    ask: "Can you confirm whether this is a real usage change or a billing/reporting issue, and fix it?"
+    team: finops
+seed_policy: {fixed: 3003}
+ai_modes: [none, mcp_agent, evidence_cited]
+split: dev
+licence: internal
+beats:
+  - id: b-release
+    at: {t_virtual_ms: 0}
+    effect: {type: noop, params: {}}
+  - id: b-page
+    at: {t_virtual_ms: 3600000}
+    effect: {type: solver.page, params: {}}
+personas:
+  - id: maya
+    role: finance-analyst
+    display_name: "Maya - Finance analyst"
+    tone: concise
+    knowledge_scope: [f-007]
+    facts:
+      - id: f-007
+        text: "This week's LLM bill doesn't match the cached-token discount we'd expect given our usual prompt mix."
+    disclosure:
+      - fact_id: f-007
+        when_asked_about: [bill, invoice, discount, reconciliation, what-happened]
+    fallback_reply: "I'd need platform tooling to confirm what changed on the provider side."
+    suggested_questions:
+      - {text: "What does the reconciliation show?", about: [bill, discount]}
+      - {text: "Is this every request or just some?", about: [reconciliation]}
+    card:
+      background: "Finance analyst who reconciles the LLM provider invoice against internal usage records weekly."
+      responsibilities: ["LLM spend reconciliation"]
+      saw:
+        - {at: "09:30", what: "This week's invoice reconciliation shows the cached-token discount basically vanished overnight."}
+      knows:
+        - "I don't have visibility into the provider's API internals, only the invoice and our own usage dashboard."
+      normal:
+        - "The cached-token discount is normally a stable share of the bill week over week."
+  - id: omar
+    role: platform-engineer
+    display_name: "Omar - Platform engineer"
+    tone: technical
+    knowledge_scope: [f-008, f-009]
+    facts:
+      - id: f-008
+        text: "The provider's status page shows API v2 as of this morning; nothing on our side asked for that change."
+      - id: f-009
+        text: "Our usage meter is still configured to read the old v1 field name for cached tokens; under v2 that field doesn't exist, so cached tokens are read as zero on every record since the switch."
+        requires_evidence_ids: [ev-meter-cached-share]
+    disclosure:
+      - fact_id: f-008
+        when_asked_about: [provider, api, version, status, changelog]
+      - fact_id: f-009
+        when_asked_about: [meter, field, why, cached]
+    fallback_reply: "I'd want to check the provider's status page before saying more."
+    suggested_questions:
+      - {text: "Did the provider change anything today?", about: [provider, api]}
+      - {text: "Could our usage meter be misreading something?", about: [meter, cached]}
+    card:
+      background: "Platform engineer who owns the LLM provider integration."
+      responsibilities: ["provider account configuration", "usage metering"]
+      saw:
+        - {at: "09:00", what: "Nothing unusual flagged overnight; the provider's own changelog isn't something we watch closely."}
+      knows:
+        - "The provider's usage object has named its fields differently across API versions before."
+      normal:
+        - "The provider's account has run on the same API version for months without us touching it."
+evidence:
+  - id: ev-provider-status
+    title: "Provider status page"
+    component_id: provider
+    kind: dashboard
+    available_from: {after_beat: b-release}
+    generator: {name: component.observations, params: {component_id: provider, source: status}}
+  - id: ev-meter-cached-share
+    title: "Usage meter - cached input share"
+    component_id: meter
+    kind: metric
+    available_from: {after_beat: b-release}
+    generator: {name: component.observations, params: {component_id: meter, source: cached_share_bp}}
+  - id: ev-meter-spend
+    title: "Usage meter spend dashboard"
+    component_id: meter
+    kind: dashboard
+    available_from: {after_beat: b-release}
+    generator: {name: component.observations, params: {component_id: meter, source: spend}}
+  - id: ev-tasks-runners
+    title: "Task runner dashboard"
+    component_id: tasks
+    kind: dashboard
+    available_from: {after_beat: b-release}
+    generator: {name: component.observations, params: {component_id: tasks, source: runners}}
+actions:
+  - id: pin-api-v1
+    title: "Pin the provider account back to API v1"
+    component_id: provider
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: provider, action: pin_api_version, params: {version: v1}}}
+  - id: pause-task-runners
+    title: "Pause every task runner while the billing discrepancy is investigated"
+    component_id: tasks
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: true
+    effect: {type: component.act, params: {component_id: tasks, action: pause_processes, params: {}}}

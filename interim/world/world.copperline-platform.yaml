@@ -1,0 +1,36 @@
+id: software/sumeyaabdu9-agent-platform
+version: 1.1.0
+domain: software
+title: Copperline Agent Platform
+description: |
+  Copperline is a Toronto payments company whose internal coding agent ("Pi") runs on a shared
+  model-routing plugin. Task runners submit review, plan and summarize work to the router, which
+  enforces a policy floor for sensitive paths and a shared rate-limit budget before sending
+  requests to the hosted LLM provider. A usage meter watches token spend and alerts the escalation
+  desk when the day's budget is passed; a platform audit log records every action taken on the
+  system.
+components:
+  - id: tasks
+    use: software/task-runner@1.0.0
+    title: Copperline task runners
+  - id: router
+    use: software/model-router@1.0.0
+    title: Copperline router plugin
+  - id: provider
+    use: software/llm-provider@1.0.0
+    title: LLM provider
+  - id: meter
+    use: software/usage-meter@1.0.0
+    title: Usage and cost meter
+  - id: escalation
+    use: management/escalation-desk@1.0.0
+    title: Finance/platform escalation desk
+  - id: audit
+    use: builtin/audit_log@1
+    title: Platform audit log
+connectors:
+  - {id: tasks-to-router, from: tasks.tasks_out, to: router.tasks_in, kind: query}
+  - {id: router-to-provider, from: router.requests_out, to: provider.requests_in, kind: query}
+  - {id: provider-to-router, from: provider.responses_out, to: router.responses_in, kind: query}
+  - {id: router-to-tasks, from: router.results_out, to: tasks.results_in, kind: query}
+  - {id: provider-usage, from: provider.usage_out, to: meter.usage_in, kind: stream}

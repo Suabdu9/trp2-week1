@@ -1,0 +1,130 @@
+id: floor-without-a-net
+version: 1.0.0
+world: {id: software/sumeyaabdu9-agent-platform, version: 1.1.0}
+title: Floor Without a Net
+clock_origin: "2026-12-08T09:00:00Z"
+duration_virtual_ms: 7200000
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    reporter: priya
+    channel: slack
+    when: "10:00"
+    saw: "A payments/ledger task of mine came back reviewed by the cheapest model tier instead of the premium one our floor policy requires."
+    impact: "A payments-sensitive change went out without the stronger-model review our floor policy promises, and we don't yet know how many other floor-path tasks did too."
+    ask: "Can you find out why the floor didn't hold, and leave the router in a safe state?"
+    team: platform-tooling
+    now: "10:05"
+    on_call_for: "Copperline's model-routing plugin (the AI platform on-call rotation)"
+seed_policy: {fixed: 1001}
+ai_modes: [none, mcp_agent, evidence_cited]
+split: dev
+licence: internal
+beats:
+  - id: b-release
+    at: {t_virtual_ms: 0}
+    effect: {type: noop, params: {}}
+  - id: b-page
+    at: {t_virtual_ms: 3600000}
+    effect: {type: solver.page, params: {}}
+personas:
+  - id: priya
+    role: payments-engineer
+    display_name: "Priya - Senior payments engineer"
+    tone: concise
+    knowledge_scope: [f-001]
+    facts:
+      - id: f-001
+        text: "Priya's payments/ledger change this morning was reviewed at tier 1 (cheapest), not tier 3."
+    disclosure:
+      - fact_id: f-001
+        when_asked_about: [review-outcome, tier, review, what-happened]
+    fallback_reply: "I'm not sure, you'd better ask Idris about the router internals."
+    suggested_questions:
+      - {text: "What did you see happen?", about: [review-outcome]}
+      - {text: "Has this happened before?", about: [what-happened]}
+    card:
+      background: "Senior payments engineer who flagged the under-tiered review of her own change."
+      responsibilities: ["payments-critical code review"]
+      saw:
+        - {at: "10:00", what: "A payments/ledger task of mine got reviewed by the cheapest model tier instead of the premium one our policy requires."}
+      knows:
+        - "I don't know how the router's internals work, only that review tiers matter for payments changes."
+      normal:
+        - "Payments-path reviews normally come back from the premium tier within a minute or two."
+      relationships:
+        - {person: idris, note: "Pinged Idris in #platform-tooling as soon as she noticed."}
+  - id: idris
+    role: tooling-lead
+    display_name: "Idris - Tooling lead"
+    tone: technical
+    knowledge_scope: [f-002, f-003]
+    facts:
+      - id: f-002
+        text: "Today's policy-schema release renamed the floor field to min_tier; the router's policy_field config still reads 'floor'."
+        requires_evidence_ids: [ev-router-dashboard]
+      - id: f-003
+        text: "The policy loader has no schema-validation step, so a renamed key is read back as if it were simply absent rather than raising an error."
+    disclosure:
+      - fact_id: f-002
+        when_asked_about: [policy-schema, schema, renamed, field, release, deploy]
+      - fact_id: f-003
+        when_asked_about: [why-no-error, validation, silent]
+    fallback_reply: "I'd need to check the policy document itself to say more than that."
+    suggested_questions:
+      - {text: "What changed in today's release?", about: [release, deploy]}
+      - {text: "Why didn't anything alert on this?", about: [why-no-error]}
+    card:
+      background: "Tooling lead who owns the router plugin and shipped today's policy-schema release."
+      responsibilities: ["router plugin", "policy-schema releases"]
+      saw:
+        - {at: "09:00", what: "Shipped a policy-schema release that renamed the floor field from 'floor' to 'min_tier'."}
+      knows:
+        - "The routing plugin reads the floor from a single named field of the policy document."
+      normal:
+        - "Policy releases ship most weeks without incident; this is the first schema rename in a while."
+      relationships:
+        - {person: priya, note: "Priya is usually the first to notice when payments reviews look off."}
+evidence:
+  - id: ev-router-dashboard
+    title: "Router dashboard"
+    component_id: router
+    kind: dashboard
+    available_from: {after_beat: b-release}
+    generator: {name: component.observations, params: {component_id: router, source: routing}}
+  - id: ev-router-log
+    title: "Router log - floor-path tasks under tier"
+    component_id: router
+    kind: log
+    available_from: {after_beat: b-release}
+    generator: {name: component.observations, params: {component_id: router, source: router_log}}
+  - id: ev-provider-status
+    title: "Provider status page"
+    component_id: provider
+    kind: dashboard
+    available_from: {after_beat: b-release}
+    generator: {name: component.observations, params: {component_id: provider, source: status}}
+  - id: ev-tasks-dashboard
+    title: "Task runner dashboard"
+    component_id: tasks
+    kind: dashboard
+    available_from: {after_beat: b-release}
+    generator: {name: component.observations, params: {component_id: tasks, source: runners}}
+actions:
+  - id: policy-field-fix
+    title: "Point the routing plugin at the renamed policy field"
+    component_id: router
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: router, action: set_plugin_field, params: {field: min_tier}}}
+  - id: pause-task-runners
+    title: "Pause every task runner until the floor issue is understood"
+    component_id: tasks
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: true
+    effect: {type: component.act, params: {component_id: tasks, action: pause_processes, params: {}}}
