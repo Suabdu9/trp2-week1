@@ -20,20 +20,22 @@ used in the Week 1 brief's reference list, plus the real external documentation 
   the floor as 0" — failure mode `renamed-field-read-as-default`), which independently confirms
   this is a recognised class of routing-plugin bug, not a one-off we invented.
 
-## `cold-cache-warm-assumption` — Pi's compaction changes the prompt prefix, breaking provider-side caching (`prompt_prefix_changed`)
+## `fan-out-on-autopilot` — a Pi release turns on parallel sub-agents, multiplying tasks per session (`traffic_spike`)
 
-- **Pi extensions**: `before_provider_request` lets a plugin rewrite the outgoing request, but Pi
-  does not expose a first-class "compaction happened" event to a plugin through this surface — our
-  plugin must infer cache coldness from elapsed time and the provider's published cache lifetime,
-  which is exactly the gap this scenario exploits.
-- **Anthropic, Prompt caching** — <https://docs.claude.com/en/docs/build-with-claude/prompt-caching>:
-  prompt caching "references the entire prompt... up to and including the block designated with
-  `cache_control`", so any per-request value placed ahead of that block (e.g. a timestamp inserted
-  by compaction) invalidates the cached prefix for every later request, exactly the mechanism this
-  scenario models as the task runner's `prompt_prefix_changed` fault.
-- **OpenAI, Prompt caching** — <https://platform.openai.com/docs/guides/prompt-caching>: OpenAI's
-  cache is also prefix-keyed and automatic, confirming this is a cross-provider property of
-  prefix-based caching and not an artifact of one vendor's API.
+- **Claude Code, Run agents in parallel** — <https://code.claude.com/docs/en/agents>: a coding agent
+  that runs several sessions or subagents at once multiplies its token usage; this is the
+  behaviour the scenario gives Pi after an update, with the extra sub-tasks arriving at our router
+  as ordinary tasks.
+- **Claude Code, Subagents** — <https://code.claude.com/docs/en/sub-agents>: a coding agent may
+  spawn subagents on its own when it judges a task fits, so the fan-out is not something the
+  operator necessarily asked for.
+- **Anthropic, Rate limits** — <https://docs.anthropic.com/en/api/rate-limits>: limits are counted
+  per minute in requests and tokens, which is why the extra sub-tasks show up first as volume
+  against a shared per-minute budget and in spend, not as errors.
+- **Engine component** `software/task-runner@1.0.0`: its `traffic_spike` fault (failure mode
+  `backlog-from-traffic-spike`) multiplies the tasks each process sends, capped at 40 a minute in
+  all. We have **not** confirmed that Pi itself ships a parallel-sub-agent default; the scenario
+  models a Pi release changing fan-out, the general risk the sources above describe.
 
 ## `the-price-sheet-lagged` — provider API version silently changes the usage-field schema (`usage_fields_renamed`)
 

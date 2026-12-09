@@ -26,11 +26,23 @@ because `ai_modes` listed only `evidence_cited`, so the admission baselines (whi
 `mcp_agent`) could not play it; `ai_modes` is now `[none, mcp_agent, evidence_cited]`. Both fixes
 were applied to all three scenarios.
 
-## `cold-cache-warm-assumption`
+## `fan-out-on-autopilot`
 
-Root cause: `tasks` / `prompt_prefix_changed`. Fix (full in-sim response): `pause_processes`.
+Root cause: `tasks` / `traffic_spike`. Fix (full in-sim response): `pause_processes`.
 
-Status: _pending — awaiting the project's connected Admission check (`project_scenario_check`)._
+Status: **admitted** — passed the project Admission check on 2026-12-09 (report
+`01a25b77-1a54-7098-abd6-e624a0632158`, scenario hash
+`sha256:d55d216096b518a95082df85b4cf1ee7591a71f12617f488aec68f19ada1b7a9`), first time.
+
+History: this replaces `cold-cache-warm-assumption` (Pi's compaction breaking the prompt cache,
+`prompt_prefix_changed`), which never passed. That fault cannot be undone by any action in the
+world, so the only in-sim response is pausing the runners, and no single state reads both "the
+cache is broken" and "the runners are paused": a "runners paused" check fails on a healthy world
+(`clean_world_shows_symptom`), a day's-spend total already passes at the page
+(`symptom_not_observed`), and the meter's spend in the current window resets every five minutes,
+so a solver who only waits could pass it (`symptom_resolves_itself`). Fan-out is checked on the
+runners' last five-minute snapshot (120 tasks healthy, 200 faulted, 0 paused), which holds steady
+through each window. The cache failure is kept as this scenario's half-credit near miss.
 
 ## `the-price-sheet-lagged`
 
