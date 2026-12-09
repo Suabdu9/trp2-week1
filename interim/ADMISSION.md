@@ -36,7 +36,10 @@ Status: _pending — awaiting the project's connected Admission check (`project_
 
 Root cause: `provider` / `usage_fields_renamed`. Fix: `pin_api_version`.
 
-Status: _pending — awaiting the project's connected Admission check (`project_scenario_check`)._
+Status: **admitted** — passed the project Admission check on 2026-12-09 (report
+`01a25b41-da8c-72f6-8d29-7e8c99eaef0c`, scenario hash
+`sha256:2ccfa21aaeee08dcaaf5d8440c25d47a02959c40f1924cbcd0e6785769721493`), first time on the
+version carrying both fixes described under `floor-without-a-net`.
 
 <!-- This file is updated as each scenario clears scenario_check and is queued through Admission,
      and again once each scenario has been played to generate real play-signal data. -->
