@@ -15,7 +15,16 @@ offline — every other check it runs is clean).
 
 Root cause: `router` / `policy_field_renamed`. Fix: `set_plugin_field`.
 
-Status: _pending — awaiting the project's connected Admission check (`project_scenario_check`)._
+Status: **admitted** — passed the project Admission check on 2026-12-09 (report
+`01a25adc-2381-7502-bbf2-af8bbd7cfb68`, scenario hash
+`sha256:df8080ebe3052e8f2611bf70d7ad78e60a218caa235681ca56c7d8189008bc8e`).
+
+History: the first check failed `oracle_5x` (`oracle_call_refused`) because the fix action
+declared a `params_schema` while hard-coding the same value in its effect; the action was made
+parameterless. The second failed `baselines_fail` (`baselines_not_runnable`, `agents_not_allowed`)
+because `ai_modes` listed only `evidence_cited`, so the admission baselines (which run as
+`mcp_agent`) could not play it; `ai_modes` is now `[none, mcp_agent, evidence_cited]`. Both fixes
+were applied to all three scenarios.
 
 ## `cold-cache-warm-assumption`
 
