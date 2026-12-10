@@ -53,5 +53,20 @@ Status: **admitted** — passed the project Admission check on 2026-12-09 (repor
 `sha256:2ccfa21aaeee08dcaaf5d8440c25d47a02959c40f1924cbcd0e6785769721493`), first time on the
 version carrying both fixes described under `floor-without-a-net`.
 
+## Re-admission on world 1.2.0 (knowledge base added) — 2026-12-10
+
+World 1.2.0 adds a `kb` component (`builtin/knowledge_base@1`) holding five platform docs
+(routing policy, provider API versions, LLM spend, Pi upgrades, on-call first steps), each citing
+the real source for the behaviour it describes. Each scenario now exposes two of those docs as
+evidence (`kb.doc`). Root causes, fixes and sealed halves are unchanged. All three passed again:
+
+| Scenario | Report | Scenario hash |
+|---|---|---|
+| `floor-without-a-net` | `01a25f31-c3ed-7082-a30b-f83a929ba465` | `sha256:a02eb8e3395066ba3ff2ff6217cd4e572a916a4e5301415a4e3e0178b1ade247` |
+| `the-price-sheet-lagged` | `01a25f32-f134-7548-a3b8-a0e69daa7332` | `sha256:26a33766ebb2f6fce78251b9295e1b0fdeb3f9911c44e8667ae1edd106cd0281` |
+| `fan-out-on-autopilot` | `01a25f33-632e-753d-a4d3-7f02032155b7` | `sha256:25e889e0a7ab5984ff8fe48b4c508784ab26c482a2b8d825e5de8eb61e25c095` |
+
+World hash: `sha256:1b8063731b48bc2129d9a085c9ce1ea6d33d384a72a55399ac4ef133a1ea1eb5`.
+
 <!-- This file is updated as each scenario clears scenario_check and is queued through Admission,
      and again once each scenario has been played to generate real play-signal data. -->

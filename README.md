@@ -11,7 +11,7 @@ Interim submission for Copperline's model-routing plugin for Pi.
 
 ## The world
 
-`software/sumeyaabdu9-agent-platform` is a Sim Hours **world v2** (domain `software`) built from the
+`software/sumeyaabdu9-agent-platform` (v1.2.0) is a Sim Hours **world v2** (domain `software`) built from the
 engine's own composed components, modelling Copperline's agent platform the way engineers running
 Pi actually see it:
 
@@ -23,6 +23,7 @@ Pi actually see it:
 | `meter` | `software/usage-meter@1.0.0` | cost/usage metering and the daily-budget alert |
 | `escalation` | `management/escalation-desk@1.0.0` | collects alerts and escalates to a lead/execs (added so the world carries a real alerting component) |
 | `audit` | `builtin/audit_log@1` | platform audit trail of every action taken (added so the world carries a real logging component) |
+| `kb` | `builtin/knowledge_base@1` | platform knowledge base: five runbooks and reference notes (routing policy, provider API versions, LLM spend, Pi upgrades, on-call first steps), each citing the real-world source for the behaviour it describes |
 
 `escalation` and `audit` aren't wired into any scenario's root cause or fix — they exist so the
 world itself has a real observability surface (an alerts path and a log), per the Admission check's

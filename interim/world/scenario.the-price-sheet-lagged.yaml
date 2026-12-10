@@ -1,6 +1,6 @@
 id: the-price-sheet-lagged
 version: 1.0.0
-world: {id: software/sumeyaabdu9-agent-platform, version: 1.1.0}
+world: {id: software/sumeyaabdu9-agent-platform, version: 1.2.0}
 title: The Price Sheet Lagged
 clock_origin: "2026-12-08T09:00:00Z"
 duration_virtual_ms: 7200000
@@ -107,6 +107,18 @@ evidence:
     kind: dashboard
     available_from: {after_beat: b-release}
     generator: {name: component.observations, params: {component_id: tasks, source: runners}}
+  - id: ev-kb-provider-api
+    title: "Knowledge base: provider API versions and usage fields"
+    component_id: kb
+    kind: message
+    available_from: {after_beat: b-release}
+    generator: {name: kb.doc, params: {component_id: kb, doc_id: kb-provider-api}}
+  - id: ev-kb-oncall-first-steps
+    title: "Knowledge base: on-call first steps"
+    component_id: kb
+    kind: message
+    available_from: {after_beat: b-release}
+    generator: {name: kb.doc, params: {component_id: kb, doc_id: kb-oncall-first-steps}}
 actions:
   - id: pin-api-v1
     title: "Pin the provider account back to API v1"

@@ -1,6 +1,6 @@
 id: floor-without-a-net
 version: 1.0.0
-world: {id: software/sumeyaabdu9-agent-platform, version: 1.1.0}
+world: {id: software/sumeyaabdu9-agent-platform, version: 1.2.0}
 title: Floor Without a Net
 clock_origin: "2026-12-08T09:00:00Z"
 duration_virtual_ms: 7200000
@@ -111,6 +111,18 @@ evidence:
     kind: dashboard
     available_from: {after_beat: b-release}
     generator: {name: component.observations, params: {component_id: tasks, source: runners}}
+  - id: ev-kb-routing-policy
+    title: "Knowledge base: routing policy document"
+    component_id: kb
+    kind: message
+    available_from: {after_beat: b-release}
+    generator: {name: kb.doc, params: {component_id: kb, doc_id: kb-routing-policy}}
+  - id: ev-kb-oncall-first-steps
+    title: "Knowledge base: on-call first steps"
+    component_id: kb
+    kind: message
+    available_from: {after_beat: b-release}
+    generator: {name: kb.doc, params: {component_id: kb, doc_id: kb-oncall-first-steps}}
 actions:
   - id: policy-field-fix
     title: "Point the routing plugin at the renamed policy field"

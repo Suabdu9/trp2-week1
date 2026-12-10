@@ -1,14 +1,17 @@
 # Sources
 
-For each scenario's mechanism: where it is documented, or where we observed it, cited by the alias
-used in the Week 1 brief's reference list, plus the real external documentation that alias points to.
+For each scenario's mechanism: the real external documentation it rests on. The same sources are
+cited inside the world itself, in the platform knowledge base (`kb` component, `kb-*` docs), so a
+player or reviewer reading the simulation sees them too.
 
 ## `floor-without-a-net` — renamed policy field read as a silent default (`policy_field_renamed`)
 
-- Observed in our own build: this is how our policy loader behaves today when asked to read a key
-  that no longer exists in a YAML document (falls back to a declared default rather than raising) —
-  not yet a documented vendor behaviour, but a property of the parser/loader we chose, confirmed by
-  running it against an edited copy of our own `policy.yaml` with the field renamed.
+- **Kubernetes, server-side field validation (KEP-2885)** —
+  <https://www.kubernetes.dev/resources/keps/2885/> and
+  <https://kubernetes.io/blog/2023/04/24/openapi-v3-field-validation-ga/>: before v1.23 the API
+  server silently dropped unknown fields by default, and strict validation only became GA in 1.27.
+  A field the writer renamed and the reader still looks for under the old name is exactly this
+  class of bug: nothing errors, the value is simply not there, and a default is used instead.
 - **Pi extensions**: the plugin's policy is read once per decision and is not itself part of Pi's
   own extension API — the brief's requirement that "nothing in the task text can push the policy
   below a floor" is what makes a silent schema drift (rather than an explicit override) the
@@ -39,9 +42,14 @@ used in the Week 1 brief's reference list, plus the real external documentation 
 
 ## `the-price-sheet-lagged` — provider API version silently changes the usage-field schema (`usage_fields_renamed`)
 
-- **Anthropic** and **OpenAI** prompt-caching docs (above): both describe cache pricing and usage
-  reporting as part of the provider's own API surface, which is exactly the kind of field that
-  changes between API versions without the caller necessarily noticing at the call site.
+- **OpenAI, API usage and billing** — <https://help.openai.com/en/articles/10478918-api-usage-and-billing>:
+  OpenAI reports the same token counts as `prompt_tokens`/`completion_tokens` in Chat Completions
+  and `input_tokens`/`output_tokens` in the Responses API, a real case of one provider naming its
+  usage fields differently between API surfaces.
+- **Anthropic, Prompt caching** — <https://docs.claude.com/en/docs/build-with-claude/prompt-caching>
+  and **OpenAI, Prompt caching** — <https://platform.openai.com/docs/guides/prompt-caching>: cached
+  input is reported in its own usage field and billed at a discount, so a meter that reads the
+  wrong field name silently loses the cached share it prices against.
 - **OpenRouter, Auto Router** — <https://openrouter.ai/docs/guides/routing/routers/auto-router>:
   "Switching models costs extra while the new model rebuilds the prompt cache, so the router is
   restrained about it" — cited in the brief as a commercial router that already treats
