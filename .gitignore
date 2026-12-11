@@ -1,1 +1,9 @@
 interim/sim-hours-upload/
+
+# final build
+plugin/node_modules/
+harbor-jobs/
+__pycache__/
+*.pyc
+.copperline-router/
+.env

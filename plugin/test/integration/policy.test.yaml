@@ -1,0 +1,39 @@
+policy_version: "test-1"
+engine: rules
+min_engine_confidence: 0.55
+pinned_model: mockstrong/strong-1
+models:
+  - id: mockstrong/strong-1
+    tier: 3
+    effort: medium
+    price_per_mtok: { input: 3.0, output: 15.0, cache_read: 0.3, cache_write: 3.75 }
+    cache_ttl_seconds: 300
+  - id: mockcheap/cheap-1
+    tier: 1
+    effort: medium
+    price_per_mtok: { input: 0.3, output: 1.5, cache_read: 0.03, cache_write: 0 }
+    cache_ttl_seconds: 300
+start_tier: 1
+cost_ceiling_per_task_usd: 1.0
+latency_target_seconds_per_call: 60
+floors:
+  - name: payments-and-auth
+    paths: ["payments/**", "auth/**", "**/payments/**", "**/auth/**"]
+    min_tier: 3
+step_up:
+  failed_commands_in_a_row: 2
+  failing_test_runs: 2
+  same_file_edits: 4
+  turns_without_progress: 6
+step_down:
+  successful_calls_in_a_row: 5
+  require_cheap_moment: true
+no_switch:
+  min_calls_between_switches: 3
+  payback_horizon_calls: 8
+  never_on_retry: true
+subtasks:
+  enabled: true
+  tier: 1
+  max_spec_chars: 6000
+  timeout_seconds: 60

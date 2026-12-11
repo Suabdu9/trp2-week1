@@ -1,0 +1,26 @@
+{
+  "name": "copperline-router",
+  "version": "1.0.0",
+  "description": "Cost-aware model router for the Pi coding agent (TRP2 Week 1, Copperline)",
+  "type": "module",
+  "license": "MIT",
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node22 --external:typebox --external:@earendil-works/* --outfile=dist/copperline-router.js",
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "yaml": "2.8.1"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.9.1",
+    "@types/node": "^22.20.8",
+    "esbuild": "0.25.10",
+    "typescript": "5.9.3"
+  }
+}
