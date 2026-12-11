@@ -6,7 +6,7 @@ A Pi plugin that decides, call by call and sub-task by sub-task, which model and
 |---|---|
 | Pi | `@earendil-works/pi-coding-agent` **1.9.1** (released 10 December 2026) |
 | Harbor | **0.28.0**, Pi run through Harbor's own `Pi` agent (`harbor.agents.installed.pi`) with a 50-line subclass, `harbor_adapter/copperline_pi.py:CopperlinePi` |
-| Dataset | `swe-rebench/swe-rebench-leaderboard` (Harbor registry), held-out ids in `HELDOUT.md` |
+| Tasks | SWE-rebench leaderboard tasks from the Harbor registry, run as `swe-rebench/<id>`; the five held-out ids are in `HELDOUT.md` (the program team's message, unchanged) |
 | Policy | `policy/policy.yaml`, explained in `POLICY.md` |
 | Design | `DESIGN.md` |
 
@@ -36,7 +36,7 @@ Run Pi in a container. Pi has no permission prompts, and a plugin runs with full
 ./scripts/run_config.sh Best HELDOUT.md   # Pi with the router (model copperline/auto)
 ```
 
-The ids file has one SWE-rebench task id per line. Provider keys are read from your shell (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, …) and passed into the task container. You need Docker with at least 4 GB of memory and about 30 GB of free disk.
+The script takes the first `owner__repo-N` id on each line of the file, so `HELDOUT.md` works as it is. An optional third argument sets how many tasks run at once (default 2), and a fourth runs a single id, which is useful as a smoke test: `./scripts/run_config.sh B HELDOUT.md 1 copier-org__copier-2646`. Provider keys are read from your shell (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, …) and passed into the task container. You need Docker with at least 4 GB of memory and about 30 GB of free disk.
 
 After the runs, these commands rebuild everything RESULTS.md reports from the run files:
 

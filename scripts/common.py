@@ -23,14 +23,13 @@ def prices(policy: dict) -> dict[str, dict]:
 
 
 def heldout_ids(path: Path = ROOT / "HELDOUT.md") -> list[str]:
-    """Task ids from HELDOUT.md, in file order, without an org prefix."""
+    """Task ids from HELDOUT.md in file order: the first `owner__repo-N` token on each line, without
+    an org prefix. HELDOUT.md is the program team's message, committed unchanged."""
     ids = []
     for line in path.read_text().splitlines():
-        s = re.sub(r"^\s*([-*]|\d+[.)])\s*", "", line).strip().strip("`").strip()
-        if not s or s.startswith("#"):
-            continue
-        if re.fullmatch(r"[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)?", s) and ("__" in s or "/" in s):
-            ids.append(s.split("/")[-1])
+        m = re.search(r"(?<![\w/.-])([A-Za-z0-9][A-Za-z0-9_.-]*__[A-Za-z0-9_.-]+)", line)
+        if m and m.group(1) not in ids:
+            ids.append(m.group(1))
     return ids
 
 
