@@ -54,6 +54,7 @@ export function decide(input: DecideInput): DecideOutput {
 	): DecideOutput => {
 		const m = modelById(policy, modelId)!;
 		const switched = !!cur && cur.id !== m.id;
+		const effortChanged = !!cur && !switched && !!state && state.effort !== effort;
 		const estimate = estimateSwitch(cur, m, f.prefix_tokens_est, cache);
 		const next: RouterState = {
 			tier: m.tier,
@@ -73,6 +74,7 @@ export function decide(input: DecideInput): DecideOutput {
 			tier: m.tier,
 			effort,
 			switched,
+			effort_changed: effortChanged,
 			rule,
 			rules_considered: considered,
 			floor,

@@ -16,7 +16,7 @@ min_engine_confidence: 0.55
 pinned_model: anthropic/claude-sonnet-5-5
 
 # Allowed models. Tier 3 is the strongest, tier 1 the cheapest.
-# Prices are US dollars per million tokens, from each provider's price page (see POLICY.md).
+# Prices are US dollars per million tokens (see POLICY.md, "Where the prices come from").
 # cache_ttl_seconds: how long the provider keeps a prompt cache after the last call.
 models:
   - id: anthropic/claude-sonnet-5-5

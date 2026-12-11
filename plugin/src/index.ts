@@ -156,7 +156,8 @@ export default function copperlineRouter(pi: any): void {
 			return;
 		}
 		const est = p.decision.estimate;
-		const predicted = est ? (p.decision.switched ? est.switch_usd : est.stay_usd) : null;
+		// A model switch or an effort change rebuilds the message cache, so the switch estimate applies.
+		const predicted = est ? (p.decision.switched || p.decision.effort_changed ? est.switch_usd : est.stay_usd) : null;
 		trace?.write("decisions.jsonl", {
 			...p.record,
 			latency_ms: u.ts_end - u.ts_start,
@@ -240,11 +241,13 @@ export default function copperlineRouter(pi: any): void {
 				engine_output: decision.engine.advice,
 				policy: { rule_fired: decision.rule, rules_considered: decision.rules_considered, floor: decision.floor, routing_off: routingOff },
 				from_model: prior?.model ?? null,
+				state_before: state ?? null, // with engine_inputs and cache, enough to replay this decision under another policy
 				model: decision.model,
 				effort: decision.effort,
 				switched: decision.switched,
+				effort_changed: decision.effort_changed,
 				estimates: decision.estimate,
-				cache: { reset: cache.reset, seconds_since_last_call: seconds, cached_prefix_tokens: cache.cached_prefix_tokens },
+				cache: { reset: cache.reset, seconds_since_last_call: seconds, cached_prefix_tokens: cache.cached_prefix_tokens, avg_output_tokens: cache.avg_output_tokens },
 				lost_on_switch: decision.switched ? lostOnSwitch(messages, prior?.model, decision.model) : null,
 				explanation: decision.explanation,
 			};
@@ -313,7 +316,10 @@ function pickFeatures(f: SessionFeatures) {
 		successful_calls_in_a_row: f.successful_calls_in_a_row,
 		tool_errors_total: f.tool_errors_total,
 		edits_total: f.edits_total,
-		touched_paths: f.touched_paths.slice(0, 20),
+		touched_paths: f.touched_paths.slice(0, 50),
 		prefix_tokens_est: f.prefix_tokens_est,
+		task_mentions_tests: f.task_mentions_tests,
+		edits_by_file: (f as { edits_by_file?: Record<string, number> }).edits_by_file ?? {},
+		failing_test_runs_total: (f as { failing_test_runs_total?: number }).failing_test_runs_total ?? f.failing_test_runs,
 	};
 }

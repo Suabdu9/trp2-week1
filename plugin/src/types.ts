@@ -131,6 +131,7 @@ export interface Decision {
 	tier: Tier;
 	effort: Effort;
 	switched: boolean;
+	effort_changed: boolean; // same model, different reasoning effort: priced as a cache rebuild (DESIGN.md)
 	rule: string; // the policy rule that decided the outcome
 	rules_considered: string[];
 	floor: { tier: Tier; name: string; paths: string[] } | null;

@@ -1,46 +1,96 @@
-# TRP2 Week 1 — The Routed Harness
+# Copperline router for Pi
 
-Interim submission for Copperline's model-routing plugin for Pi.
+A Pi plugin that decides, call by call and sub-task by sub-task, which model and how much reasoning effort does the next piece of work. It prices every switch against the warm prompt cache before making it. Its rules live in one file a non-engineer can read, and it tells the engineer what it did. Built for TRP2 Week 1 (*The Routed Harness*).
 
-## Repository layout
+| | |
+|---|---|
+| Pi | `@earendil-works/pi-coding-agent` **1.9.1** (released 10 December 2026) |
+| Harbor | **0.28.0**, Pi run through Harbor's own `Pi` agent (`harbor.agents.installed.pi`) with a 50-line subclass, `harbor_adapter/copperline_pi.py:CopperlinePi` |
+| Dataset | `swe-rebench/swe-rebench-leaderboard` (Harbor registry), held-out ids in `HELDOUT.md` |
+| Policy | `policy/policy.yaml`, explained in `POLICY.md` |
+| Design | `DESIGN.md` |
 
-- `interim/world/` — the Sim Hours world and scenario files (public halves) as loaded with Import & check.
-- `interim/ADMISSION.md` — each scenario's Admission result.
-- `interim/SOURCES.md` — for each mechanism, where it is documented or observed, cited by alias.
-- `PREDICTIONS.md` — one probability per scenario (0–1), with reasons, to be scored against `FAILURES.md` at the final deadline with a Brier score.
+## Install (one command)
 
-## The world
+```bash
+./scripts/install.sh
+```
 
-`software/sumeyaabdu9-agent-platform` (v1.2.0) is a Sim Hours **world v2** (domain `software`) built from the
-engine's own composed components, modelling Copperline's agent platform the way engineers running
-Pi actually see it:
+This command installs Pi 1.9.1 globally, builds and tests the plugin, and runs `pi install ./plugin`. Then:
 
-| component | engine ref | role |
-|---|---|---|
-| `tasks` | `software/task-runner@1.0.0` | the Pi sessions/sub-task runners sending review, plan and summarize work |
-| `router` | `software/model-router@1.0.0` | Copperline's routing plugin: policy floors, shared budget, fallbacks |
-| `provider` | `software/llm-provider@1.0.0` | the hosted model API (tiers, rate limits, token usage/pricing) |
-| `meter` | `software/usage-meter@1.0.0` | cost/usage metering and the daily-budget alert |
-| `escalation` | `management/escalation-desk@1.0.0` | collects alerts and escalates to a lead/execs (added so the world carries a real alerting component) |
-| `audit` | `builtin/audit_log@1` | platform audit trail of every action taken (added so the world carries a real logging component) |
-| `kb` | `builtin/knowledge_base@1` | platform knowledge base: five runbooks and reference notes (routing policy, provider API versions, LLM spend, Pi upgrades, on-call first steps), each citing the real-world source for the behaviour it describes |
+```bash
+pi --model copperline/auto     # routed
+/route                         # inside Pi: the latest decisions in plain words
+/route off                     # inside Pi: routing off, Pi pinned to the policy's pinned_model
+/route on                      # routing back on
+pi --model copperline/auto --route-off   # start with routing off (or COPPERLINE_ROUTE_OFF=1; put -- before a prompt argument)
+```
 
-`escalation` and `audit` aren't wired into any scenario's root cause or fix — they exist so the
-world itself has a real observability surface (an alerts path and a log), per the Admission check's
-"the world has observability" requirement, alongside the four components the scenarios' faults and
-fixes actually live on.
+Run Pi in a container. Pi has no permission prompts, and a plugin runs with full access to the machine.
 
-Using the engine's own components (rather than hand-rolled stand-ins) means every fault below is a
-real, independently-admitted fault hook on that component, not an invented mechanism.
+## Run a configuration through Harbor (one command)
 
-## Scenarios
+```bash
+./scripts/run_config.sh A    HELDOUT.md   # Pi pinned to the strongest model (policy pinned_model)
+./scripts/run_config.sh B    HELDOUT.md   # Pi pinned to the cheapest model (the policy's tier 1)
+./scripts/run_config.sh Best HELDOUT.md   # Pi with the router (model copperline/auto)
+```
 
-| id | cause | mechanism |
-|---|---|---|
-| `floor-without-a-net` | plugin | `router`'s own `policy_field_renamed` fault: a policy-schema release renames the floor field (`floor` → `min_tier`) while the plugin's `policy_field` config still reads the old name, so the floor is read as 0 and payments/auth tasks route to the cheapest tier. Fix: `set_plugin_field` to the new name. |
-| `fan-out-on-autopilot` | Pi | `tasks`'s own `traffic_spike` fault: a Pi auto-update turns parallel sub-agents on by default, so every Pi session fans out into extra sub-tasks; the runners hit their 40-a-minute cap (200 tasks per five minutes instead of 120) and spend runs about 1.7x a normal morning. The plugin cannot turn Pi's default back off; the in-sim response is to pause the runners (`pause_processes`) while Pi's config is rolled back. |
-| `the-price-sheet-lagged` | provider | `provider`'s own `usage_fields_renamed` fault: the provider account silently moves to API v2, renaming the usage object's fields; our usage meter still reads the v1 field name for cached tokens, reads zero every time, and the invoice shows the caching discount vanishing. Fix: `pin_api_version` back to v1. |
+The ids file has one SWE-rebench task id per line. Provider keys are read from your shell (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, …) and passed into the task container. You need Docker with at least 4 GB of memory and about 30 GB of free disk.
 
-See `interim/world/` for the full public halves (sealed halves are not included in this repository
-by design — they are held by the Sim Hours platform for the Admission check and baseline-agent
-play).
+After the runs, these commands rebuild everything RESULTS.md reports from the run files:
+
+```bash
+python3 scripts/collect_runs.py   # harbor-jobs/ -> runs/<config>/<task>/  (and a secret scan)
+python3 scripts/build_traces.py   # runs/Best -> traces/<task>.jsonl, one record per decision
+python3 scripts/results.py        # HELDOUT.md + runs/ -> RESULTS.md and results.json
+```
+
+All three configurations load the plugin. A and B load it with `COPPERLINE_ROUTER_MODE=observe`. In that mode it registers no model, no tool and no prompt change: it only records each call's usage and latency, so all three configurations are measured by the same code. Every run writes `/logs/agent/router/events.jsonl`, whose first record is `plugin_loaded`. That record shows the plugin was loaded in the Harbor run.
+
+## Tests
+
+```bash
+cd plugin && npm test                       # 34 unit tests: policy loader, floors, every policy rule, estimator, signals
+plugin/test/integration/run.sh              # the plugin inside real Pi 1.9.1 against a local fake model server
+scripts/test_pipeline.sh                    # collect_runs -> build_traces -> results on fake runs (never committed)
+```
+
+The integration test checks six things:
+
+1. The router switches model between two LLM calls of one agent run.
+2. Replaying the decision records under the same policy reproduces every decision.
+3. `pi.setModel()` called during a run takes effect at the very next LLM call (see DESIGN.md).
+4. A sub-task runs in a fresh Pi process from a written spec.
+5. Observe mode changes nothing.
+6. Routing off pins every request to the pinned model.
+
+## Repository map
+
+| Path | What it is |
+|---|---|
+| `plugin/src/index.ts` | Pi wiring: virtual model `copperline/auto`, `/route`, receipts, decision records |
+| `plugin/src/decide.ts` | The policy: turns engine advice into a decision; floors applied last |
+| `plugin/src/engines/index.ts` | The two engines behind one interface: `rules` and `logistic` (neither uses an LLM) |
+| `plugin/src/economics.ts` | Stay-versus-switch cost estimate and payback |
+| `plugin/src/features.ts` | Signals read from the session: failed commands, failing tests, repeated edits, stalls |
+| `plugin/src/subtask.ts` | Level-2 routing: `delegate_subtask`, a fresh Pi process with a written spec |
+| `plugin/src/policy.ts` | Strict policy loader (an unknown or missing key is an error) |
+| `plugin/dist/copperline-router.js` | Bundled plugin that the Harbor adapter installs in the task container |
+| `harbor_adapter/copperline_pi.py` | Harbor adapter |
+| `runs/`, `traces/` | Harbor outputs of A, B and Best on the held-out ids; Best's decision records |
+| `RESULTS.md`, `results.json` | Generated by `scripts/results.py` |
+| `PREDICTIONS.md`, `FAILURES.md`, `CLAIMS.md`, `KNOWN_GAPS.md`, `MEMO.md` | Final write-ups |
+| `interim/` | The Wednesday interim submission (Sim Hours world and scenarios) |
+
+## Credits, and what is ours
+
+The idea of routing through a Pi *virtual model* comes from Pi's own `examples/extensions/jev-router.ts`, with the API documented in Pi's `docs/virtual-models.md`. We read pi-jev-router 0.5.0 and the Jev example but copied no code from either. The pieces taken from other people's code are listed below.
+
+- **`plugin/src/subtask.ts`.** The child-process handling follows Pi's `examples/extensions/subagent/index.ts` (MIT, Mario Zechner and contributors). We adapted three things from it: the way it finds the `pi` executable (`piInvocation`, near-verbatim from `getPiInvocation`), the `--mode json -p --no-session` arguments, and the reading of `message_end` events for usage. The spec format, the tier choice, the floor check, the trace record and the usage accounting are ours.
+- **`plugin/test/integration/mock-openai.mjs`.** Ours. It imitates the OpenAI chat-completions streaming format.
+- **Everything else** in `plugin/`, `harbor_adapter/` and `scripts/` is ours.
+
+The code was written with an AI coding agent (Claude) and is checked by the tests above. Under the brief's rules, any claim it makes is ours.
+
+Jev was not used: we have no TypeSafe access. Both engines are our own and neither calls an LLM. The brief allows this.

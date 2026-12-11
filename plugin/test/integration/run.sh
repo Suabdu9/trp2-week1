@@ -41,6 +41,10 @@ assert r["llm_calls"] == len(reqs) and r["switches"] == 1
 print("TEST 1 PASS")
 PY
 
+echo "== test 1b: replaying the records under the same policy reproduces every decision"
+node "$PLUGIN/src/replay.ts" "$HERE/policy.test.yaml" "$WORK/trace/decisions.jsonl" | tee "$WORK/replay.txt"
+grep -q "^0 of " "$WORK/replay.txt" && echo "TEST 1b PASS"
+
 echo "== test 2: pi.setModel() during a run takes effect at the next LLM call"
 : > "$WORK/requests.jsonl"
 kill $MOCK; node "$HERE/mock-openai.mjs" "$PORT" "$WORK/requests.jsonl" 2 & MOCK=$!; sleep 0.5
@@ -93,5 +97,21 @@ assert all(r["model"] == "strong-1" for r in reqs) and len(calls) == len(reqs)
 assert not os.path.exists(f"{w}/trace4/decisions.jsonl")
 assert all(c["latency_ms"] >= 0 and c["actual"]["input"] >= 0 for c in calls)
 print("TEST 4 PASS:", len(calls), "calls recorded, model never changed")
+PY
+echo "== test 5: routing off (--route-off) pins Pi to the policy's pinned model for the whole run"
+: > "$WORK/requests.jsonl"; rm -rf "$WORK/trace5"
+kill $MOCK; node "$HERE/mock-openai.mjs" "$PORT" "$WORK/requests.jsonl" 3 & MOCK=$!; sleep 0.5
+( cd "$WORK/cwd" && COPPERLINE_POLICY="$HERE/policy.test.yaml" COPPERLINE_TRACE_DIR="$WORK/trace5" COPPERLINE_TASK_ID=itest-5 \
+  "$PI" --print --mode json --no-session -e "${EXT:-$PLUGIN/src/index.ts}" --provider copperline --model auto --route-off -- "Fix" < /dev/null > "$WORK/pi5.jsonl" 2> "$WORK/pi5.err" ) || { cat "$WORK/pi5.err"; exit 1; }
+python3 - "$WORK" <<'PY'
+import json, sys, os
+w = sys.argv[1]
+reqs = [json.loads(l) for l in open(f"{w}/requests.jsonl")]
+ev = [json.loads(l) for l in open(f"{w}/trace5/events.jsonl")]
+print("requests:", [(r["n"], r["model"]) for r in reqs])
+assert any(e["event"] == "routing_off" for e in ev)
+assert reqs and all(r["model"] == "strong-1" for r in reqs), "every request goes to the pinned model"
+assert not os.path.exists(f"{w}/trace5/decisions.jsonl"), "no routing decisions once routing is off"
+print("TEST 5 PASS")
 PY
 echo "== all integration tests passed (work dir $WORK)"
